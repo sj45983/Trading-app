@@ -89,9 +89,7 @@ class MainActivity : ComponentActivity() {
         val openTerminalDirectly = intent?.data?.host.equals("terminal", ignoreCase = true)
 
         setContent {
-            SunnyQuantTheme {
-                SunnyQuantApp(openTerminalDirectly = openTerminalDirectly)
-            }
+            SunnyQuantApp(openTerminalDirectly = openTerminalDirectly)
         }
     }
 }
@@ -113,26 +111,33 @@ fun SunnyQuantApp(
         viewModel.selectTab(TerminalTab.TERMINAL)
     }
 
-    AnimatedContent(
-        targetState = uiState.phase,
-        transitionSpec = {
-            fadeIn(animationSpec = tween(320)) togetherWith fadeOut(animationSpec = tween(260))
-        },
-        label = "app_phase_transition"
-    ) { phase ->
-        when (phase) {
-            AppPhase.BIRTHDAY_CARD -> BirthdayCardScreen(
-                sunnyPhotoPath = uiState.sunnyPhotoPath,
-                cardConfig = uiState.birthdayCardConfig,
-                onPhotoSelected = viewModel::saveSunnyPhoto,
-                onUpdateCardConfig = viewModel::updateBirthdayCardConfig,
-                onUnlockTerminal = viewModel::unlockTerminalWithWarp
-            )
-            AppPhase.WARPING -> CandlestickWarpOverlay()
-            AppPhase.TERMINAL -> AdaptiveTerminalScaffold(
-                uiState = uiState,
-                viewModel = viewModel
-            )
+    SunnyQuantTheme(appearance = uiState.appearanceConfig) {
+        AnimatedContent(
+            targetState = uiState.phase,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(320)) togetherWith fadeOut(animationSpec = tween(260))
+            },
+            label = "app_phase_transition"
+        ) { phase ->
+            when (phase) {
+                AppPhase.BIRTHDAY_CARD -> BirthdayCardScreen(
+                    sunnyPhotoPath = uiState.sunnyPhotoPath,
+                    cardConfig = uiState.birthdayCardConfig,
+                    soundAndHapticsEnabled = uiState.soundAndHapticsEnabled,
+                    onPhotoSelected = viewModel::saveSunnyPhoto,
+                    onUpdateCardConfig = viewModel::updateBirthdayCardConfig,
+                    onToggleSoundAndHaptics = viewModel::toggleSoundAndHaptics,
+                    onCardFlipFeedback = viewModel::onCardFlipFeedback,
+                    onCardTiltTickFeedback = viewModel::onCardTiltTickFeedback,
+                    onCardSavedFeedback = viewModel::onCardConfirmationFeedback,
+                    onUnlockTerminal = viewModel::unlockTerminalWithWarp
+                )
+                AppPhase.WARPING -> CandlestickWarpOverlay()
+                AppPhase.TERMINAL -> AdaptiveTerminalScaffold(
+                    uiState = uiState,
+                    viewModel = viewModel
+                )
+            }
         }
     }
 }
@@ -157,7 +162,7 @@ private fun AdaptiveTerminalScaffold(
             ) {
                 NavigationRail(
                     containerColor = ObsidianSurface,
-                    contentColor = GoldPrimary
+                    contentColor = MaterialTheme.colorScheme.primary
                 ) {
                     TerminalTab.entries.forEach { tab ->
                         val selected = uiState.activeTab == tab
@@ -172,9 +177,9 @@ private fun AdaptiveTerminalScaffold(
                             },
                             label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = GoldPrimary,
-                                selectedTextColor = GoldLight,
-                                indicatorColor = GoldContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 unselectedIconColor = TextMuted,
                                 unselectedTextColor = TextMuted
                             ),
@@ -239,9 +244,9 @@ private fun AdaptiveTerminalScaffold(
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = GoldPrimary,
-                                        selectedTextColor = GoldLight,
-                                        indicatorColor = GoldContainer,
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                         unselectedIconColor = TextMuted,
                                         unselectedTextColor = TextMuted
                                     ),
@@ -278,6 +283,9 @@ private fun ActiveTabContent(
             onSelectSecondaryChartMode = viewModel::selectSecondaryChartMode,
             onToggleSplitScreen = viewModel::toggleSplitScreen,
             onToggleLiveFeed = viewModel::toggleLiveFeed,
+            onToggleSoundAndHaptics = viewModel::toggleSoundAndHaptics,
+            onUpdateAppearance = viewModel::updateAppearanceConfig,
+            onResetAppearance = viewModel::resetAppearanceConfig,
             onToggleSunnyPulse = viewModel::toggleSunnyPulse,
             onSelectRiskAppetite = viewModel::setRiskAppetite,
             onSelectSessionFilter = viewModel::setSessionFilter,

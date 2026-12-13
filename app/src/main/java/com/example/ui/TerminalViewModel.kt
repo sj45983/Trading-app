@@ -31,7 +31,9 @@ import com.example.data.TechnicalAnalysisSummary
 import com.example.data.Timeframe
 import com.example.data.TradingAsset
 import com.example.data.UserPrefsRepository
+import com.example.feedback.TactileAudioEngine
 import com.example.ui.card.BirthdayCardConfig
+import com.example.ui.theme.TerminalAppearanceConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -96,6 +98,8 @@ data class TerminalUiState(
     val secondaryChartMode: ChartMode = ChartMode.DEPTH_3D_TOPOGRAPHY,
     val splitScreenEnabled: Boolean = false,
     val isLiveFeedRunning: Boolean = true,
+    val soundAndHapticsEnabled: Boolean = true,
+    val appearanceConfig: TerminalAppearanceConfig = TerminalAppearanceConfig(),
     // Sunny Pulse Alpha + AI Indicator Studio
     val sunnyPulseEnabled: Boolean = true,
     val sunnyPulseConfig: SunnyPulseConfig = SunnyPulseConfig(),
@@ -164,6 +168,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
 
     private val prefsRepo = UserPrefsRepository(application.applicationContext)
     private val tradyRepo = TradyRepository()
+    private val feedbackEngine = TactileAudioEngine(application.applicationContext)
 
     private val _uiState = MutableStateFlow(TerminalUiState())
     val uiState: StateFlow<TerminalUiState> = _uiState.asStateFlow()
@@ -197,6 +202,11 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             prefsRepo.birthdayCardConfig.collect { config ->
                 _uiState.update { it.copy(birthdayCardConfig = config) }
+            }
+        }
+        viewModelScope.launch {
+            prefsRepo.appearanceConfig.collect { appearance ->
+                _uiState.update { it.copy(appearanceConfig = appearance) }
             }
         }
     }
@@ -277,6 +287,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         val newlyClosed = mutableListOf<ClosedTradeRecord>()
         val newLogs = mutableListOf<String>()
         var balanceDelta = 0.0
+        var lockedBreakeven = false
 
         state.openPositions.forEach { pos ->
             val livePrice = quoteMap[pos.asset]?.price ?: pos.currentPrice
@@ -287,6 +298,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             val hitTp1 = if (isLong) livePrice >= pos.takeProfit1 else livePrice <= pos.takeProfit1
             if (hitTp1 && !updatedPos.isBreakevenLocked) {
                 updatedPos = updatedPos.copy(stopLoss = pos.entryPrice, isBreakevenLocked = true)
+                lockedBreakeven = true
                 newLogs.add("TP1 reached on ${pos.asset.symbol} (${pos.direction.name}) — AI Trader locked SL to Breakeven.")
             }
 
@@ -321,6 +333,17 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             } else {
                 remaining.add(updatedPos)
             }
+        }
+
+        if (newlyClosed.isNotEmpty()) {
+            val netClosed = newlyClosed.sumOf { it.realizedPnl }
+            if (netClosed >= 0.0) {
+                feedbackEngine.playTradeProfitCelebration()
+            } else {
+                feedbackEngine.playTradeStopOut()
+            }
+        } else if (lockedBreakeven) {
+            feedbackEngine.playBreakevenLock()
         }
 
         _uiState.update { st ->
@@ -382,6 +405,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
 
     fun unlockTerminalWithWarp() {
         if (_uiState.value.phase != AppPhase.BIRTHDAY_CARD) return
+        feedbackEngine.playBirthdayUnlockCelebration()
         viewModelScope.launch {
             _uiState.update { it.copy(phase = AppPhase.WARPING) }
             delay(1050L)
@@ -390,8 +414,24 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openBirthdayCard() {
+        feedbackEngine.playCardFlip()
         _uiState.update { it.copy(phase = AppPhase.BIRTHDAY_CARD) }
     }
+
+    fun toggleSoundAndHaptics() {
+        val next = !_uiState.value.soundAndHapticsEnabled
+        feedbackEngine.enabled = next
+        _uiState.update { it.copy(soundAndHapticsEnabled = next) }
+        if (next) {
+            feedbackEngine.playConfirmationChime()
+        }
+    }
+
+    fun onCardFlipFeedback() = feedbackEngine.playCardFlip()
+
+    fun onCardTiltTickFeedback() = feedbackEngine.playCardTiltTick()
+
+    fun onCardConfirmationFeedback() = feedbackEngine.playConfirmationChime()
 
     fun selectTab(tab: TerminalTab) {
         _uiState.update { it.copy(activeTab = tab) }
@@ -403,7 +443,10 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
 
     fun saveSunnyPhoto(uri: Uri) {
         viewModelScope.launch {
-            prefsRepo.saveSunnyPhoto(uri)
+            val saved = prefsRepo.saveSunnyPhoto(uri)
+            if (saved != null) {
+                feedbackEngine.playConfirmationChime()
+            }
         }
     }
 
@@ -635,6 +678,8 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                 }
                 if (autoExecute && decision.action != AiTradeAction.HOLD && decision.confidence >= 62) {
                     executeAiDecision(decision)
+                } else {
+                    feedbackEngine.playConfirmationChime()
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI Trader scan timed out", e)
@@ -674,6 +719,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             lotSize = decision.lotSize,
             setupTag = decision.setupTag
         )
+        feedbackEngine.playTradeExecuted(isLong = direction == SignalDirection.LONG)
         _uiState.update { st ->
             val logEntry = "EXECUTED ${direction.name} ${decision.asset.symbol} (${"%.2f".format(decision.lotSize)} lots) @ ${decision.asset.formatPrice(spot)}"
             st.copy(
@@ -684,6 +730,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun movePositionToBreakeven(positionId: Long) {
+        feedbackEngine.playBreakevenLock()
         _uiState.update { st ->
             val updated = st.openPositions.map { pos ->
                 if (pos.id == positionId) pos.copy(stopLoss = pos.entryPrice, isBreakevenLocked = true) else pos
@@ -696,6 +743,11 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         val state = _uiState.value
         val pos = state.openPositions.find { it.id == positionId } ?: return
         val pnl = pos.unrealizedPnl
+        if (pnl >= 0.0) {
+            feedbackEngine.playTradeProfitCelebration()
+        } else {
+            feedbackEngine.playTradeStopOut()
+        }
         val closed = ClosedTradeRecord(
             id = pos.id,
             asset = pos.asset,
@@ -1043,6 +1095,24 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(birthdayCardConfig = config) }
         viewModelScope.launch {
             prefsRepo.saveBirthdayCardConfig(config)
+        }
+    }
+
+    fun updateAppearanceConfig(transform: (TerminalAppearanceConfig) -> TerminalAppearanceConfig) {
+        val next = transform(_uiState.value.appearanceConfig)
+        _uiState.update { it.copy(appearanceConfig = next) }
+        feedbackEngine.playCardTiltTick()
+        viewModelScope.launch {
+            prefsRepo.saveAppearanceConfig(next)
+        }
+    }
+
+    fun resetAppearanceConfig() {
+        val defaultCfg = TerminalAppearanceConfig()
+        _uiState.update { it.copy(appearanceConfig = defaultCfg) }
+        feedbackEngine.playConfirmationChime()
+        viewModelScope.launch {
+            prefsRepo.saveAppearanceConfig(defaultCfg)
         }
     }
 }

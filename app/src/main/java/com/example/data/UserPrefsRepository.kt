@@ -2,12 +2,17 @@ package com.example.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.ui.card.BirthdayCardConfig
 import com.example.ui.card.DEFAULT_APP_SHARE_URL
+import com.example.ui.theme.CandleColorPreset
+import com.example.ui.theme.TerminalAccentPreset
+import com.example.ui.theme.TerminalAppearanceConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,6 +30,11 @@ class UserPrefsRepository(private val context: Context) {
         val CARD_BIRTHDAY_DATE = stringPreferencesKey("card_birthday_date")
         val CARD_CUSTOM_NOTE = stringPreferencesKey("card_custom_note")
         val CARD_ATTACHED_APP_URL = stringPreferencesKey("card_attached_app_url")
+        val TERMINAL_ACCENT_PRESET = stringPreferencesKey("terminal_accent_preset")
+        val BULL_CANDLE_ARGB = longPreferencesKey("bull_candle_argb")
+        val BEAR_CANDLE_ARGB = longPreferencesKey("bear_candle_argb")
+        val HOLLOW_BULL_CANDLES = booleanPreferencesKey("hollow_bull_candles")
+        val SHOW_CHART_GRID = booleanPreferencesKey("show_chart_grid")
     }
 
     val sunnyPhotoPath: Flow<String?> = context.sunnyQuantDataStore.data.map { prefs ->
@@ -48,6 +58,16 @@ class UserPrefsRepository(private val context: Context) {
             } ?: "To a disciplined trader — may your setups be clean, your risk tight, and your wins consistent.",
             attachedAppUrl = prefs[Keys.CARD_ATTACHED_APP_URL]?.ifBlank { DEFAULT_APP_SHARE_URL }
                 ?: DEFAULT_APP_SHARE_URL
+        )
+    }
+
+    val appearanceConfig: Flow<TerminalAppearanceConfig> = context.sunnyQuantDataStore.data.map { prefs ->
+        TerminalAppearanceConfig(
+            accentPreset = TerminalAccentPreset.fromNameOrDefault(prefs[Keys.TERMINAL_ACCENT_PRESET]),
+            bullCandleArgb = prefs[Keys.BULL_CANDLE_ARGB] ?: CandleColorPreset.CLASSIC_EMERALD.bullArgb,
+            bearCandleArgb = prefs[Keys.BEAR_CANDLE_ARGB] ?: CandleColorPreset.CLASSIC_EMERALD.bearArgb,
+            hollowBullCandles = prefs[Keys.HOLLOW_BULL_CANDLES] ?: false,
+            showChartGrid = prefs[Keys.SHOW_CHART_GRID] ?: true
         )
     }
 
@@ -83,6 +103,16 @@ class UserPrefsRepository(private val context: Context) {
             prefs[Keys.CARD_BIRTHDAY_DATE] = config.birthdayDate.trim().ifBlank { "DECEMBER 14" }
             prefs[Keys.CARD_CUSTOM_NOTE] = config.customNote.trim()
             prefs[Keys.CARD_ATTACHED_APP_URL] = config.attachedAppUrl.trim().ifBlank { DEFAULT_APP_SHARE_URL }
+        }
+    }
+
+    suspend fun saveAppearanceConfig(config: TerminalAppearanceConfig) {
+        context.sunnyQuantDataStore.edit { prefs ->
+            prefs[Keys.TERMINAL_ACCENT_PRESET] = config.accentPreset.name
+            prefs[Keys.BULL_CANDLE_ARGB] = config.bullCandleArgb
+            prefs[Keys.BEAR_CANDLE_ARGB] = config.bearCandleArgb
+            prefs[Keys.HOLLOW_BULL_CANDLES] = config.hollowBullCandles
+            prefs[Keys.SHOW_CHART_GRID] = config.showChartGrid
         }
     }
 

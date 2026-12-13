@@ -79,6 +79,7 @@ fun BirthdayCardQrStudioSheet(
     config: BirthdayCardConfig,
     sunnyPhotoPath: String?,
     onUpdateConfig: (BirthdayCardConfig) -> Unit,
+    onExportSuccessFeedback: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -281,7 +282,10 @@ fun BirthdayCardQrStudioSheet(
                             poster.recycle()
                             isExporting = false
                             statusMessage = result.fold(
-                                onSuccess = { it },
+                                onSuccess = {
+                                    onExportSuccessFeedback()
+                                    it
+                                },
                                 onFailure = { "Could not save image: ${it.localizedMessage}" }
                             )
                         }
@@ -328,7 +332,9 @@ fun BirthdayCardQrStudioSheet(
                             )
                             poster.recycle()
                             isExporting = false
-                            if (result.isFailure) {
+                            if (result.isSuccess) {
+                                onExportSuccessFeedback()
+                            } else {
                                 statusMessage = "Share failed: ${result.exceptionOrNull()?.localizedMessage}"
                             }
                         }

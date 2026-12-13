@@ -30,12 +30,15 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Splitscreen
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.TrendingFlat
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -98,6 +101,7 @@ import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.ObsidianSurfaceElevated
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.TerminalAppearanceConfig
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -112,6 +116,9 @@ fun TerminalScreen(
     onSelectSecondaryChartMode: (ChartMode) -> Unit,
     onToggleSplitScreen: () -> Unit,
     onToggleLiveFeed: () -> Unit,
+    onToggleSoundAndHaptics: () -> Unit,
+    onUpdateAppearance: ((TerminalAppearanceConfig) -> TerminalAppearanceConfig) -> Unit,
+    onResetAppearance: () -> Unit,
     onToggleSunnyPulse: (Boolean) -> Unit,
     onSelectRiskAppetite: (RiskAppetite) -> Unit,
     onSelectSessionFilter: (SessionFilter) -> Unit,
@@ -124,6 +131,19 @@ fun TerminalScreen(
     onAskTradyAnalyze: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showSettingsDialog) {
+        TerminalSettingsDialog(
+            appearance = uiState.appearanceConfig,
+            soundAndHapticsEnabled = uiState.soundAndHapticsEnabled,
+            onUpdateAppearance = onUpdateAppearance,
+            onToggleSoundAndHaptics = onToggleSoundAndHaptics,
+            onResetAppearance = onResetAppearance,
+            onDismiss = { showSettingsDialog = false }
+        )
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -131,13 +151,16 @@ fun TerminalScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Institutional Top Bar with Quick Birthday Card Revisit & Split-Screen Controls
+        // 1. Institutional Top Bar with Quick Birthday Card Revisit, Settings & Split-Screen Controls
         item {
             TerminalTopHeader(
                 isLiveRunning = uiState.isLiveFeedRunning,
                 splitScreenEnabled = uiState.splitScreenEnabled,
+                soundAndHapticsEnabled = uiState.soundAndHapticsEnabled,
                 onToggleLiveFeed = onToggleLiveFeed,
                 onToggleSplitScreen = onToggleSplitScreen,
+                onToggleSoundAndHaptics = onToggleSoundAndHaptics,
+                onOpenSettings = { showSettingsDialog = true },
                 onOpenBirthdayCard = onOpenBirthdayCard
             )
         }
@@ -279,16 +302,23 @@ fun TerminalScreen(
 private fun TerminalTopHeader(
     isLiveRunning: Boolean,
     splitScreenEnabled: Boolean,
+    soundAndHapticsEnabled: Boolean,
     onToggleLiveFeed: () -> Unit,
     onToggleSplitScreen: () -> Unit,
+    onToggleSoundAndHaptics: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenBirthdayCard: () -> Unit
 ) {
+    val accent = MaterialTheme.colorScheme.primary
+    val accentLight = MaterialTheme.colorScheme.onPrimaryContainer
+    val accentContainer = MaterialTheme.colorScheme.primaryContainer
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -296,9 +326,11 @@ private fun TerminalTopHeader(
                 Text(
                     text = "SUNNYQUANT",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = GoldPrimary,
+                    color = accent,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
+                    letterSpacing = 1.2.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -309,7 +341,7 @@ private fun TerminalTopHeader(
                     )
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -330,14 +362,36 @@ private fun TerminalTopHeader(
             Text(
                 text = "VIP Institutional Multi-Asset Terminal",
                 style = MaterialTheme.typography.bodySmall,
-                color = TextMuted
+                color = TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.testTag("open_terminal_settings_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Chart & Theme Settings",
+                    tint = accent
+                )
+            }
+            IconButton(
+                onClick = onToggleSoundAndHaptics,
+                modifier = Modifier.testTag("toggle_sound_haptics_button")
+            ) {
+                Icon(
+                    imageVector = if (soundAndHapticsEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                    contentDescription = if (soundAndHapticsEnabled) "Mute Sound and Haptics" else "Enable Sound and Haptics",
+                    tint = if (soundAndHapticsEnabled) EmeraldBullish else TextMuted
+                )
+            }
             IconButton(
                 onClick = onToggleLiveFeed,
                 modifier = Modifier.testTag("toggle_live_feed_button")
@@ -355,31 +409,31 @@ private fun TerminalTopHeader(
                 Icon(
                     imageVector = Icons.Rounded.Splitscreen,
                     contentDescription = stringResource(R.string.cd_toggle_split_screen),
-                    tint = if (splitScreenEnabled) GoldPrimary else TextSecondary
+                    tint = if (splitScreenEnabled) accent else TextSecondary
                 )
             }
             Surface(
                 onClick = onOpenBirthdayCard,
                 shape = RoundedCornerShape(12.dp),
-                color = GoldContainer,
-                border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.6f)),
+                color = accentContainer,
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
                 modifier = Modifier.testTag("revisit_birthday_card_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CardGiftcard,
                         contentDescription = stringResource(R.string.cd_view_birthday_card),
-                        tint = GoldPrimary,
+                        tint = accent,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Card",
                         style = MaterialTheme.typography.labelSmall,
-                        color = GoldLight,
+                        color = accentLight,
                         fontWeight = FontWeight.Bold
                     )
                 }

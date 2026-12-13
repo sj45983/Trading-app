@@ -50,6 +50,8 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -111,8 +113,13 @@ import kotlin.math.sin
 fun BirthdayCardScreen(
     sunnyPhotoPath: String?,
     cardConfig: BirthdayCardConfig,
+    soundAndHapticsEnabled: Boolean,
     onPhotoSelected: (android.net.Uri) -> Unit,
     onUpdateCardConfig: (BirthdayCardConfig) -> Unit,
+    onToggleSoundAndHaptics: () -> Unit,
+    onCardFlipFeedback: () -> Unit,
+    onCardTiltTickFeedback: () -> Unit,
+    onCardSavedFeedback: () -> Unit,
     onUnlockTerminal: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -124,6 +131,7 @@ fun BirthdayCardScreen(
     var showQrStudioSheet by remember { mutableStateOf(false) }
     var dragTiltX by remember { mutableFloatStateOf(0f) }
     var dragTiltY by remember { mutableFloatStateOf(0f) }
+    var lastDetentBucket by remember { mutableStateOf(0) }
     var sensorTiltX by remember { mutableFloatStateOf(0f) }
     var sensorTiltY by remember { mutableFloatStateOf(0f) }
     var gyroActiveLabel by remember { mutableStateOf("GYRO 3D") }
@@ -342,34 +350,69 @@ fun BirthdayCardScreen(
                     }
                 }
 
-                // Live 3D Gyroscope Pitch / Roll HUD + Orbit Toggle
-                Surface(
-                    onClick = { isGyroOrbitDemo = !isGyroOrbitDemo },
-                    shape = RoundedCornerShape(50),
-                    color = ObsidianSurfaceElevated.copy(alpha = 0.72f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isGyroOrbitDemo) CyanLiquidity.copy(alpha = 0.5f) else GoldPrimary.copy(alpha = 0.3f)
-                    ),
-                    modifier = Modifier.testTag("gyro_orbit_toggle")
+                // Live 3D Gyroscope Pitch / Roll HUD + Sound & Haptics Toggle
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        onClick = { isGyroOrbitDemo = !isGyroOrbitDemo },
+                        shape = RoundedCornerShape(50),
+                        color = ObsidianSurfaceElevated.copy(alpha = 0.72f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isGyroOrbitDemo) CyanLiquidity.copy(alpha = 0.5f) else GoldPrimary.copy(alpha = 0.3f)
+                        ),
+                        modifier = Modifier.testTag("gyro_orbit_toggle")
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ScreenRotation,
-                            contentDescription = "Toggle 3D Gyroscope Orbit",
-                            tint = CyanLiquidity,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "$gyroActiveLabel • P:${"%+.1f".format(animatedTiltX)}° R:${"%+.1f".format(animatedTiltY)}°",
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 10.sp,
-                            color = TextSecondary
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ScreenRotation,
+                                contentDescription = "Toggle 3D Gyroscope Orbit",
+                                tint = CyanLiquidity,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "$gyroActiveLabel • P:${"%+.1f".format(animatedTiltX)}° R:${"%+.1f".format(animatedTiltY)}°",
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 10.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onToggleSoundAndHaptics,
+                        shape = RoundedCornerShape(50),
+                        color = ObsidianSurfaceElevated.copy(alpha = 0.72f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (soundAndHapticsEnabled) EmeraldBullish.copy(alpha = 0.55f) else TextMuted.copy(alpha = 0.4f)
+                        ),
+                        modifier = Modifier.testTag("card_sfx_haptics_toggle")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (soundAndHapticsEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                                contentDescription = if (soundAndHapticsEnabled) "Mute Sound and Haptics" else "Enable Sound and Haptics",
+                                tint = if (soundAndHapticsEnabled) EmeraldBullish else TextMuted,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (soundAndHapticsEnabled) "SFX" else "MUTE",
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 10.sp,
+                                color = if (soundAndHapticsEnabled) EmeraldBullish else TextMuted
+                            )
+                        }
                     }
                 }
             }
@@ -396,23 +439,32 @@ fun BirthdayCardScreen(
                             onDragEnd = {
                                 if (abs(dragTiltY) > 28f) {
                                     isFlipped = !isFlipped
+                                    onCardFlipFeedback()
                                 }
                                 dragTiltX = 0f
                                 dragTiltY = 0f
+                                lastDetentBucket = 0
                             },
                             onDragCancel = {
                                 dragTiltX = 0f
                                 dragTiltY = 0f
+                                lastDetentBucket = 0
                             },
                             onDrag = { change, dragAmount ->
                                 change.consume()
                                 dragTiltY = (dragTiltY + dragAmount.x * 0.25f).coerceIn(-55f, 55f)
                                 dragTiltX = (dragTiltX - dragAmount.y * 0.18f).coerceIn(-26f, 26f)
+                                val bucket = (dragTiltY / 12f).toInt()
+                                if (bucket != lastDetentBucket) {
+                                    lastDetentBucket = bucket
+                                    onCardTiltTickFeedback()
+                                }
                             }
                         )
                     }
                     .clickable(onClickLabel = stringResource(R.string.cd_flip_card)) {
                         isFlipped = !isFlipped
+                        onCardFlipFeedback()
                     }
                     .testTag("birthday_3d_card"),
                 contentAlignment = Alignment.Center
@@ -460,7 +512,10 @@ fun BirthdayCardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        onClick = { isFlipped = !isFlipped },
+                        onClick = {
+                            isFlipped = !isFlipped
+                            onCardFlipFeedback()
+                        },
                         shape = RoundedCornerShape(14.dp),
                         color = ObsidianSurfaceElevated.copy(alpha = 0.9f),
                         border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.45f)),
@@ -555,6 +610,7 @@ fun BirthdayCardScreen(
                 config = cardConfig,
                 sunnyPhotoPath = sunnyPhotoPath,
                 onUpdateConfig = onUpdateCardConfig,
+                onExportSuccessFeedback = onCardSavedFeedback,
                 onDismiss = { showQrStudioSheet = false }
             )
         }

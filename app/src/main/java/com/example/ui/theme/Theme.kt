@@ -5,13 +5,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 
-private val SunnyQuantColorScheme = darkColorScheme(
-    primary = GoldPrimary,
+private fun buildSunnyQuantColorScheme(accent: TerminalAccentPreset) = darkColorScheme(
+    primary = accent.primary,
     onPrimary = ObsidianVoid,
-    primaryContainer = GoldContainer,
-    onPrimaryContainer = GoldLight,
+    primaryContainer = accent.container,
+    onPrimaryContainer = accent.light,
     secondary = EmeraldBullish,
     onSecondary = ObsidianVoid,
     secondaryContainer = EmeraldDim,
@@ -47,12 +48,15 @@ val SunnyQuantShapes = Shapes(
 
 @Composable
 fun SunnyQuantTheme(
+    appearance: TerminalAppearanceConfig = TerminalAppearanceConfig(),
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = SunnyQuantColorScheme,
-        typography = Typography,
-        shapes = SunnyQuantShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalTerminalAppearance provides appearance) {
+        MaterialTheme(
+            colorScheme = buildSunnyQuantColorScheme(appearance.accentPreset),
+            typography = Typography,
+            shapes = SunnyQuantShapes,
+            content = content
+        )
+    }
 }

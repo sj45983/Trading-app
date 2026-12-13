@@ -60,6 +60,7 @@ import com.example.ui.theme.EmeraldBullish
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalTerminalAppearance
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.ObsidianVoid
@@ -145,6 +146,11 @@ private fun PriceActionChartCanvas(
     val startIndex = (candles.size - visibleCount).coerceAtLeast(0)
     val visibleCandles = remember(candles, visibleCount) { candles.takeLast(visibleCount) }
     val textMeasurer = rememberTextMeasurer()
+    val appearance = LocalTerminalAppearance.current
+    val bullColor = appearance.bullColor
+    val bearColor = appearance.bearColor
+    val accentColor = appearance.accentColor
+    val accentLight = appearance.accentLight
 
     var scrubIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -202,12 +208,14 @@ private fun PriceActionChartCanvas(
                 val frac = g.toFloat() / gridSteps
                 val y = frac * priceAreaH
                 val levelPrice = pHigh - frac * pSpan
-                drawLine(
-                    color = ObsidianBorder.copy(alpha = 0.45f),
-                    start = Offset(0f, y),
-                    end = Offset(chartW, y),
-                    strokeWidth = 1f
-                )
+                if (appearance.showChartGrid) {
+                    drawLine(
+                        color = ObsidianBorder.copy(alpha = 0.45f),
+                        start = Offset(0f, y),
+                        end = Offset(chartW, y),
+                        strokeWidth = 1f
+                    )
+                }
                 drawPriceLabel(
                     measurer = textMeasurer,
                     text = asset.formatPrice(levelPrice),
@@ -222,7 +230,7 @@ private fun PriceActionChartCanvas(
                 val bandHeight = (priceAreaH / liquidityBands.size).coerceAtLeast(6f)
                 liquidityBands.forEach { band ->
                     val y = priceToY(band.priceLevel)
-                    val bandColor = if (band.isBidWall) EmeraldBullish else CrimsonBearish
+                    val bandColor = if (band.isBidWall) bullColor else bearColor
                     val bandWidth = chartW * (0.25f + band.intensity * 0.75f)
                     drawRect(
                         brush = Brush.horizontalGradient(
@@ -298,13 +306,13 @@ private fun PriceActionChartCanvas(
                     )
                 }
                 if (sunnyPulseConfig.showEmaRibbon) {
-                    drawPath(emaFastPath, color = EmeraldBullish.copy(alpha = 0.7f), style = Stroke(width = 1.6f))
+                    drawPath(emaFastPath, color = bullColor.copy(alpha = 0.7f), style = Stroke(width = 1.6f))
                     drawPath(emaMidPath, color = CyanLiquidity.copy(alpha = 0.65f), style = Stroke(width = 1.6f))
                 }
                 if (sunnyPulseConfig.showVwap) {
                     drawPath(
                         vwapPath,
-                        color = GoldPrimary.copy(alpha = 0.88f),
+                        color = accentColor.copy(alpha = 0.90f),
                         style = Stroke(width = 1.8f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 5f)))
                     )
                 }
@@ -315,7 +323,7 @@ private fun PriceActionChartCanvas(
             visibleCandles.forEachIndexed { i, c ->
                 val x = (i + 0.5f) * stepX
                 val vh = ((c.volume / maxVol).toFloat() * volumeBandH).coerceAtLeast(2f)
-                val vColor = if (c.isBullish) EmeraldBullish.copy(alpha = 0.24f) else CrimsonBearish.copy(alpha = 0.24f)
+                val vColor = if (c.isBullish) bullColor.copy(alpha = 0.24f) else bearColor.copy(alpha = 0.24f)
                 drawRect(
                     color = vColor,
                     topLeft = Offset(x - candleW / 2f, chartH - vh),
@@ -346,12 +354,12 @@ private fun PriceActionChartCanvas(
                 drawPath(
                     path = fillPath,
                     brush = Brush.verticalGradient(
-                        colors = listOf(GoldPrimary.copy(alpha = 0.28f), Color.Transparent),
+                        colors = listOf(accentColor.copy(alpha = 0.28f), Color.Transparent),
                         startY = 0f,
                         endY = priceAreaH
                     )
                 )
-                drawPath(linePath, color = GoldPrimary, style = Stroke(width = 2.6f))
+                drawPath(linePath, color = accentColor, style = Stroke(width = 2.6f))
             } else {
                 visibleCandles.forEachIndexed { i, c ->
                     val x = (i + 0.5f) * stepX
@@ -359,7 +367,7 @@ private fun PriceActionChartCanvas(
                     val yLow = priceToY(c.low)
                     val yOpen = priceToY(c.open)
                     val yClose = priceToY(c.close)
-                    val color = if (c.isBullish) EmeraldBullish else CrimsonBearish
+                    val color = if (c.isBullish) bullColor else bearColor
 
                     // Wick
                     drawLine(
@@ -371,11 +379,25 @@ private fun PriceActionChartCanvas(
                     // Body
                     val top = min(yOpen, yClose)
                     val bodyH = max(2.2f, kotlin.math.abs(yClose - yOpen))
-                    drawRect(
-                        color = color,
-                        topLeft = Offset(x - candleW / 2f, top),
-                        size = Size(candleW, bodyH)
-                    )
+                    if (c.isBullish && appearance.hollowBullCandles) {
+                        drawRect(
+                            color = ObsidianSurface,
+                            topLeft = Offset(x - candleW / 2f, top),
+                            size = Size(candleW, bodyH)
+                        )
+                        drawRect(
+                            color = color,
+                            topLeft = Offset(x - candleW / 2f, top),
+                            size = Size(candleW, bodyH),
+                            style = Stroke(width = 1.8f)
+                        )
+                    } else {
+                        drawRect(
+                            color = color,
+                            topLeft = Offset(x - candleW / 2f, top),
+                            size = Size(candleW, bodyH)
+                        )
+                    }
                 }
             }
 
@@ -388,7 +410,7 @@ private fun PriceActionChartCanvas(
                             val c = visibleCandles[localIdx]
                             val x = (localIdx + 0.5f) * stepX
                             val y = if (c.isBullish) priceToY(c.low) + 7f else priceToY(c.high) - 7f
-                            drawCircle(color = GoldPrimary, radius = 4.2f, center = Offset(x, y))
+                            drawCircle(color = accentColor, radius = 4.2f, center = Offset(x, y))
                         }
                     }
                 }
@@ -399,7 +421,7 @@ private fun PriceActionChartCanvas(
                         val c = visibleCandles[localIdx]
                         val x = (localIdx + 0.5f) * stepX
                         val isLong = sig.direction == SignalDirection.LONG
-                        val pillColor = if (isLong) EmeraldBullish else CrimsonBearish
+                        val pillColor = if (isLong) bullColor else bearColor
                         val label = if (isLong) "LONG" else "SHORT"
                         val yAnchor = if (isLong) {
                             (priceToY(c.low) + 12f).coerceAtMost(priceAreaH - 16f)
@@ -432,7 +454,7 @@ private fun PriceActionChartCanvas(
             // 7. Live Spot Price Dashed Line & Highlighted Tag
             val lastClose = visibleCandles.last().close
             val yLast = priceToY(lastClose)
-            val liveColor = if (visibleCandles.last().isBullish) EmeraldBullish else CrimsonBearish
+            val liveColor = if (visibleCandles.last().isBullish) bullColor else bearColor
             drawLine(
                 color = liveColor.copy(alpha = 0.78f),
                 start = Offset(0f, yLast),
@@ -461,13 +483,13 @@ private fun PriceActionChartCanvas(
                 val x = (idx + 0.5f) * stepX
                 val y = priceToY(c.close)
                 drawLine(
-                    color = GoldLight.copy(alpha = 0.7f),
+                    color = accentLight.copy(alpha = 0.7f),
                     start = Offset(x, 0f),
                     end = Offset(x, chartH),
                     strokeWidth = 1.2f,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))
                 )
-                drawCircle(color = GoldPrimary, radius = 5f, center = Offset(x, y))
+                drawCircle(color = accentColor, radius = 5f, center = Offset(x, y))
             }
         }
 
