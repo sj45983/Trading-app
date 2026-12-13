@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">SunnyQuant 3D</string>
+    <string name="card_happy_birthday">HAPPY BIRTHDAY, SUNNY</string>
+    <string name="card_edition_subtitle">VIP QUANT TERMINAL — LIFETIME EDITION</string>
+    <string name="card_date_badge">DECEMBER 14 • FOUNDER PASS</string>
+    <string name="card_flip_hint">Drag to tilt in 3D • Tap to flip</string>
+    <string name="card_back_note">To a disciplined trader—may your setups be clean, your risk tight, and your wins consistent.</string>
+    <string name="card_unlock_cta">UNLOCK YOUR TRADING TERMINAL</string>
+    <string name="card_change_photo">Sunny\'s Photo</string>
+    <string name="nav_terminal">Terminal</string>
+    <string name="nav_trady">Trady AI</string>
+    <string name="nav_playbook">Playbook</string>
+    <string name="cd_view_birthday_card">View Birthday Gift Card</string>
+    <string name="cd_toggle_split_screen">Toggle Split-Screen Charts</string>
+    <string name="cd_toggle_live_feed">Pause or Resume Live Market Feed</string>
+    <string name="cd_sunny_portrait">Sunny VIP Trader Portrait</string>
+    <string name="cd_upload_photo">Choose Sunny\'s photo from gallery</string>
+    <string name="cd_send_message">Send message to Trady</string>
+    <string name="cd_flip_card">Flip 3D Birthday Card</string>
+    <string name="trady_placeholder">Ask Trady about price action, setups, or risk…</string>
+    <string name="sunny_pulse_title">Sunny Pulse Alpha</string>
+    <string name="lsmp_title">15m Liquidity &amp; Session Momentum Protocol (L-SMP)</string>
+</resources>
